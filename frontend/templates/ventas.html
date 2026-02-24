@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ventas - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/articulos">Artículos</a></li>
+                <li><a href="/proveedores">Proveedores</a></li>
+                <li><a href="/ventas" class="active">Ventas</a></li>
+                <li><a href="/compras">Compras</a></li>
+                <li><a href="/reportes">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="page-header">
+                <h2>Registro de Ventas</h2>
+                <button id="btnNuevaVenta" class="btn btn-primary">+ Nueva Venta</button>
+            </div>
+
+            <!-- Tabla de Ventas -->
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Precio Unit.</th>
+                            <th>Total</th>
+                            <th>Usuario</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ventasTableBody">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Nueva Venta -->
+    <div id="ventaModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Nueva Venta</h2>
+            <form id="ventaForm">
+                <div class="form-group">
+                    <label for="articulo">Artículo</label>
+                    <select id="articulo" required>
+                        <option value="">Seleccionar artículo...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="cantidad">Cantidad</label>
+                    <input type="number" id="cantidad" min="1" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Precio Unitario: <span id="precioDisplay">$0.00</span></label>
+                </div>
+
+                <div class="form-group">
+                    <label>Total: <span id="totalDisplay">$0.00</span></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Registrar Venta</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const modal = document.getElementById('ventaModal');
+        let articulos = [];
+
+        async function loadArticulos() {
+            try {
+                const response = await fetch('/api/articulos');
+                articulos = await response.json();
+                
+                const select = document.getElementById('articulo');
+                articulos.forEach(a => {
+                    const option = document.createElement('option');
+                    option.value = a.id;
+                    option.textContent = `${a.nombre} (Stock: ${a.cantidad})`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadVentas() {
+            try {
+                const response = await fetch('/api/ventas');
+                const ventas = await response.json();
+                
+                const tbody = document.getElementById('ventasTableBody');
+                tbody.innerHTML = '';
+                
+                ventas.forEach(venta => {
+                    const row = tbody.insertRow();
+                    row.innerHTML = `
+                        <td>${venta.articulo}</td>
+                        <td>${venta.cantidad}</td>
+                        <td>$${venta.precio_unitario.toFixed(2)}</td>
+                        <td>$${venta.total.toFixed(2)}</td>
+                        <td>${venta.usuario}</td>
+                        <td>${venta.fecha}</td>
+                    `;
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        document.getElementById('btnNuevaVenta').addEventListener('click', () => {
+            document.getElementById('ventaForm').reset();
+            modal.style.display = 'block';
+        });
+
+        document.getElementById('articulo').addEventListener('change', (e) => {
+            const articuloId = e.target.value;
+            if (articuloId) {
+                const articulo = articulos.find(a => a.id == articuloId);
+                if (articulo) {
+                    document.getElementById('precioDisplay').textContent = '$' + articulo.precio_venta.toFixed(2);
+                    calculateTotal();
+                }
+            }
+        });
+
+        document.getElementById('cantidad').addEventListener('input', calculateTotal);
+
+        function calculateTotal() {
+            const articuloId = document.getElementById('articulo').value;
+            const cantidad = parseInt(document.getElementById('cantidad').value) || 0;
+            
+            if (articuloId) {
+                const articulo = articulos.find(a => a.id == articuloId);
+                if (articulo) {
+                    const total = articulo.precio_venta * cantidad;
+                    document.getElementById('totalDisplay').textContent = '$' + total.toFixed(2);
+                }
+            }
+        }
+
+        document.getElementById('ventaForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const articuloId = document.getElementById('articulo').value;
+            const cantidad = parseInt(document.getElementById('cantidad').value);
+            
+            try {
+                const response = await fetch('/api/ventas', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ articulo_id: articuloId, cantidad: cantidad })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    modal.style.display = 'none';
+                    loadVentas();
+                    loadArticulos();
+                    alert(data.message);
+                } else {
+                    alert(data.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al registrar venta');
+            }
+        });
+
+        document.querySelector('.close').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        loadArticulos();
+        loadVentas();
+        setInterval(loadVentas, 10000);
+    </script>
+</body>
+</html>

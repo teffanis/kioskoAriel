@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reportes - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/articulos">Artículos</a></li>
+                <li><a href="/proveedores">Proveedores</a></li>
+                <li><a href="/ventas">Ventas</a></li>
+                <li><a href="/compras">Compras</a></li>
+                <li><a href="/reportes" class="active">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="page-header">
+                <h2>Reportes y Análisis</h2>
+            </div>
+
+            <!-- Resumen Financiero -->
+            <div class="report-section">
+                <h3>Resumen Financiero</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h4>Ventas Totales</h4>
+                        <p class="stat-value" id="ventasTotal">$0.00</p>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Compras Totales</h4>
+                        <p class="stat-value" id="comprasTotal">$0.00</p>
+                    </div>
+                    <div class="stat-card">
+                        <h4>Gastos Totales</h4>
+                        <p class="stat-value" id="gastosTotal">$0.00</p>
+                    </div>
+                    <div class="stat-card highlight">
+                        <h4>Ganancia Total</h4>
+                        <p class="stat-value" id="gananciaTotal">$0.00</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Productos Más Vendidos -->
+            <div class="report-section mt-4">
+                <h3>Productos Más Vendidos</h3>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th>Cantidad Vendida</th>
+                                <th>Ingresos</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productosTableBody">
+                            <!-- Se llena con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadResumenFinanciero() {
+            try {
+                const response = await fetch('/api/reportes/resumen');
+                const data = await response.json();
+                
+                document.getElementById('ventasTotal').textContent = '$' + data.ventas_total.toFixed(2);
+                document.getElementById('comprasTotal').textContent = '$' + data.compras_total.toFixed(2);
+                document.getElementById('gastosTotal').textContent = '$' + data.gastos_total.toFixed(2);
+                document.getElementById('gananciaTotal').textContent = '$' + data.ganancia.toFixed(2);
+                
+                if (data.ganancia < 0) {
+                    document.querySelector('#gananciaTotal').parentElement.parentElement.classList.add('negative');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadProductosMasVendidos() {
+            try {
+                const response = await fetch('/api/reportes/productos-mas-vendidos');
+                const productos = await response.json();
+                
+                const tbody = document.getElementById('productosTableBody');
+                tbody.innerHTML = '';
+                
+                productos.forEach(p => {
+                    const row = tbody.insertRow();
+                    row.innerHTML = `
+                        <td>${p.producto}</td>
+                        <td>${p.cantidad_vendida}</td>
+                        <td>$${p.ingresos.toFixed(2)}</td>
+                    `;
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        loadResumenFinanciero();
+        loadProductosMasVendidos();
+    </script>
+</body>
+</html>

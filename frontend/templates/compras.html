@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compras - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/articulos">Artículos</a></li>
+                <li><a href="/proveedores">Proveedores</a></li>
+                <li><a href="/ventas">Ventas</a></li>
+                <li><a href="/compras" class="active">Compras</a></li>
+                <li><a href="/reportes">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="page-header">
+                <h2>Compras a Proveedores</h2>
+                <button id="btnNuevaCompra" class="btn btn-primary">+ Nueva Compra</button>
+            </div>
+
+            <!-- Tabla de Compras -->
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>Producto</th>
+                            <th>Cantidad</th>
+                            <th>Precio Unit.</th>
+                            <th>Total</th>
+                            <th>Usuario</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody id="comprasTableBody">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Nueva Compra -->
+    <div id="compraModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Nueva Compra</h2>
+            <form id="compraForm">
+                <div class="form-group">
+                    <label for="proveedor">Proveedor</label>
+                    <select id="proveedor" required>
+                        <option value="">Seleccionar proveedor...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="articulo">Artículo</label>
+                    <select id="articulo" required>
+                        <option value="">Seleccionar artículo...</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="cantidad">Cantidad</label>
+                        <input type="number" id="cantidad" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="precioUnitario">Precio Unitario</label>
+                        <input type="number" id="precioUnitario" step="0.01" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Total: <span id="totalDisplay">$0.00</span></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Registrar Compra</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const modal = document.getElementById('compraModal');
+        let proveedores = [];
+        let articulos = [];
+
+        async function loadProveedores() {
+            try {
+                const response = await fetch('/api/proveedores');
+                proveedores = await response.json();
+                
+                const select = document.getElementById('proveedor');
+                proveedores.forEach(p => {
+                    const option = document.createElement('option');
+                    option.value = p.id;
+                    option.textContent = p.nombre;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadArticulos() {
+            try {
+                const response = await fetch('/api/articulos');
+                articulos = await response.json();
+                
+                const select = document.getElementById('articulo');
+                articulos.forEach(a => {
+                    const option = document.createElement('option');
+                    option.value = a.id;
+                    option.textContent = a.nombre;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadCompras() {
+            try {
+                const response = await fetch('/api/compras');
+                const compras = await response.json();
+                
+                const tbody = document.getElementById('comprasTableBody');
+                tbody.innerHTML = '';
+                
+                compras.forEach(compra => {
+                    const row = tbody.insertRow();
+                    row.innerHTML = `
+                        <td>${compra.proveedor}</td>
+                        <td>${compra.articulo}</td>
+                        <td>${compra.cantidad}</td>
+                        <td>$${compra.precio_unitario.toFixed(2)}</td>
+                        <td>$${compra.total.toFixed(2)}</td>
+                        <td>${compra.usuario}</td>
+                        <td>${compra.fecha}</td>
+                    `;
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        document.getElementById('btnNuevaCompra').addEventListener('click', () => {
+            document.getElementById('compraForm').reset();
+            modal.style.display = 'block';
+        });
+
+        document.getElementById('cantidad').addEventListener('input', calculateTotal);
+        document.getElementById('precioUnitario').addEventListener('input', calculateTotal);
+
+        function calculateTotal() {
+            const cantidad = parseFloat(document.getElementById('cantidad').value) || 0;
+            const precio = parseFloat(document.getElementById('precioUnitario').value) || 0;
+            const total = cantidad * precio;
+            document.getElementById('totalDisplay').textContent = '$' + total.toFixed(2);
+        }
+
+        document.getElementById('compraForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                proveedor_id: document.getElementById('proveedor').value,
+                articulo_id: document.getElementById('articulo').value,
+                cantidad: parseInt(document.getElementById('cantidad').value),
+                precio_unitario: parseFloat(document.getElementById('precioUnitario').value)
+            };
+            
+            try {
+                const response = await fetch('/api/compras', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    modal.style.display = 'none';
+                    loadCompras();
+                    alert(data.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al registrar compra');
+            }
+        });
+
+        document.querySelector('.close').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        loadProveedores();
+        loadArticulos();
+        loadCompras();
+        setInterval(loadCompras, 10000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proveedores - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/articulos">Artículos</a></li>
+                <li><a href="/proveedores" class="active">Proveedores</a></li>
+                <li><a href="/ventas">Ventas</a></li>
+                <li><a href="/compras">Compras</a></li>
+                <li><a href="/reportes">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="page-header">
+                <h2>Gestión de Proveedores</h2>
+                <button id="btnNuevoProveedor" class="btn btn-primary">+ Nuevo Proveedor</button>
+            </div>
+
+            <!-- Buscador -->
+            <div class="filter-box">
+                <input type="text" id="searchInput" placeholder="Buscar proveedores..." class="search-input">
+            </div>
+
+            <!-- Tabla de Proveedores -->
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Contacto</th>
+                            <th>Teléfono</th>
+                            <th>Email</th>
+                            <th>Artículos</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="proveedoresTableBody">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Nuevo/Editar Proveedor -->
+    <div id="proveedorModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle">Nuevo Proveedor</h2>
+            <form id="proveedorForm">
+                <div class="form-group">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="contacto">Contacto</label>
+                    <input type="text" id="contacto">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="telefono">Teléfono</label>
+                        <input type="tel" id="telefono">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="email">Email</label>
+                        <input type="email" id="email">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="direccion">Dirección</label>
+                    <textarea id="direccion"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let proveedores = [];
+        let currentProveedorId = null;
+        const modal = document.getElementById('proveedorModal');
+
+        async function loadProveedores() {
+            try {
+                const response = await fetch('/api/proveedores');
+                proveedores = await response.json();
+                renderProveedores(proveedores);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al cargar proveedores');
+            }
+        }
+
+        function renderProveedores(data) {
+            const tbody = document.getElementById('proveedoresTableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(proveedor => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${proveedor.nombre}</td>
+                    <td>${proveedor.contacto || '-'}</td>
+                    <td>${proveedor.telefono || '-'}</td>
+                    <td>${proveedor.email || '-'}</td>
+                    <td>${proveedor.articulos}</td>
+                    <td>
+                        <button class="btn btn-sm btn-edit" onclick="editProveedor(${proveedor.id})">✏️</button>
+                        <button class="btn btn-sm btn-delete" onclick="deleteProveedor(${proveedor.id})">🗑️</button>
+                    </td>
+                `;
+            });
+        }
+
+        function filterProveedores() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = proveedores.filter(p => 
+                p.nombre.toLowerCase().includes(searchTerm) ||
+                p.contacto.toLowerCase().includes(searchTerm) ||
+                p.telefono.includes(searchTerm)
+            );
+            renderProveedores(filtered);
+        }
+
+        document.getElementById('btnNuevoProveedor').addEventListener('click', () => {
+            currentProveedorId = null;
+            document.getElementById('modalTitle').textContent = 'Nuevo Proveedor';
+            document.getElementById('proveedorForm').reset();
+            modal.style.display = 'block';
+        });
+
+        async function editProveedor(id) {
+            try {
+                const response = await fetch(`/api/proveedores/${id}`);
+                const proveedor = await response.json();
+                
+                currentProveedorId = id;
+                document.getElementById('modalTitle').textContent = 'Editar Proveedor';
+                document.getElementById('nombre').value = proveedor.nombre;
+                document.getElementById('contacto').value = proveedor.contacto;
+                document.getElementById('telefono').value = proveedor.telefono;
+                document.getElementById('email').value = proveedor.email;
+                document.getElementById('direccion').value = proveedor.direccion;
+                
+                modal.style.display = 'block';
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function deleteProveedor(id) {
+            if (confirm('¿Estás seguro de que deseas eliminar este proveedor?')) {
+                try {
+                    const response = await fetch(`/api/proveedores/${id}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (data.success) {
+                        loadProveedores();
+                        alert('Proveedor eliminado');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            }
+        }
+
+        document.getElementById('proveedorForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                nombre: document.getElementById('nombre').value,
+                contacto: document.getElementById('contacto').value,
+                telefono: document.getElementById('telefono').value,
+                email: document.getElementById('email').value,
+                direccion: document.getElementById('direccion').value
+            };
+
+            try {
+                const method = currentProveedorId ? 'PUT' : 'POST';
+                const url = currentProveedorId ? `/api/proveedores/${currentProveedorId}` : '/api/proveedores';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    modal.style.display = 'none';
+                    loadProveedores();
+                    alert(data.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al guardar proveedor');
+            }
+        });
+
+        // Cerrar modal
+        document.querySelector('.close').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        // Filtro
+        document.getElementById('searchInput').addEventListener('input', filterProveedores);
+
+        // Cargar datos
+        loadProveedores();
+    </script>
+</body>
+</html>

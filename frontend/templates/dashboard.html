@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard" class="active">Dashboard</a></li>
+                <li><a href="/articulos">Artículos</a></li>
+                <li><a href="/proveedores">Proveedores</a></li>
+                <li><a href="/ventas">Ventas</a></li>
+                <li><a href="/compras">Compras</a></li>
+                <li><a href="/reportes">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="dashboard-header">
+                <h2>Dashboard</h2>
+                <p id="user-info"></p>
+            </div>
+
+            <!-- Tarjetas de Estadísticas -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-content">
+                        <h3>Artículos</h3>
+                        <p class="stat-value" id="total-articulos">0</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">🏢</div>
+                    <div class="stat-content">
+                        <h3>Proveedores</h3>
+                        <p class="stat-value" id="total-proveedores">0</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-content">
+                        <h3>Ventas Hoy</h3>
+                        <p class="stat-value" id="ventas-hoy">$0</p>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon">💳</div>
+                    <div class="stat-content">
+                        <h3>Compras Hoy</h3>
+                        <p class="stat-value" id="compras-hoy">$0</p>
+                    </div>
+                </div>
+
+                <div class="stat-card highlight">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-content">
+                        <h3>Ganancia Hoy</h3>
+                        <p class="stat-value" id="ganancia-hoy">$0</p>
+                    </div>
+                </div>
+
+                <div class="stat-card warning">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-content">
+                        <h3>Bajo Stock</h3>
+                        <p class="stat-value" id="bajo-stock">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Acciones Rápidas -->
+            <div class="quick-actions mt-4">
+                <h3>Acciones Rápidas</h3>
+                <div class="actions-grid">
+                    <a href="/ventas" class="action-btn">➕ Nueva Venta</a>
+                    <a href="/articulos" class="action-btn">➕ Nuevo Artículo</a>
+                    <a href="/compras" class="action-btn">➕ Nueva Compra</a>
+                    <a href="/proveedores" class="action-btn">➕ Nuevo Proveedor</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadDashboardStats() {
+            try {
+                const response = await fetch('/api/dashboard-stats');
+                const stats = await response.json();
+                
+                document.getElementById('total-articulos').textContent = stats.total_articulos;
+                document.getElementById('total-proveedores').textContent = stats.total_proveedores;
+                document.getElementById('ventas-hoy').textContent = '$' + stats.ventas_hoy.toFixed(2);
+                document.getElementById('compras-hoy').textContent = '$' + stats.compras_hoy.toFixed(2);
+                document.getElementById('ganancia-hoy').textContent = '$' + stats.ganancia_hoy.toFixed(2);
+                document.getElementById('bajo-stock').textContent = stats.bajo_stock;
+                
+                // Cambiar color si hay ganancia negativa
+                if (stats.ganancia_hoy < 0) {
+                    document.querySelector('.stat-value#ganancia-hoy').parentElement.parentElement.classList.add('negative');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        // Cargar estadísticas al abrir la página
+        loadDashboardStats();
+        
+        // Recargar cada 30 segundos
+        setInterval(loadDashboardStats, 30000);
+
+        // Mostrar nombre del usuario
+        const userName = "{{ session.get('user_name', 'Usuario') }}";
+        document.getElementById('user-info').textContent = `Bienvenido, ${userName}`;
+    </script>
+</body>
+</html>

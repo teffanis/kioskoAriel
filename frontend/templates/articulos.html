@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artículos - Kiosko Ariel</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Navegación -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <h1>🏪 Kiosko Ariel</h1>
+            </div>
+            <ul class="navbar-menu">
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><a href="/articulos" class="active">Artículos</a></li>
+                <li><a href="/proveedores">Proveedores</a></li>
+                <li><a href="/ventas">Ventas</a></li>
+                <li><a href="/compras">Compras</a></li>
+                <li><a href="/reportes">Reportes</a></li>
+                <li><a href="/logout" class="btn-logout">Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Contenido Principal -->
+        <div class="main-content">
+            <div class="page-header">
+                <h2>Gestión de Artículos</h2>
+                <button id="btnNuevoArticulo" class="btn btn-primary">+ Nuevo Artículo</button>
+            </div>
+
+            <!-- Buscador y Filtros -->
+            <div class="filter-box">
+                <input type="text" id="searchInput" placeholder="Buscar artículos..." class="search-input">
+                <select id="categoryFilter" class="select-input">
+                    <option value="">Todas las categorías</option>
+                    <option value="Golosinas">Golosinas</option>
+                    <option value="Bebidas">Bebidas</option>
+                    <option value="Snacks">Snacks</option>
+                    <option value="Otros">Otros</option>
+                </select>
+            </div>
+
+            <!-- Tabla de Artículos -->
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Categoría</th>
+                            <th>Cantidad</th>
+                            <th>P. Compra</th>
+                            <th>P. Venta</th>
+                            <th>Ganancia/Unit</th>
+                            <th>Proveedor</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="articulosTableBody">
+                        <!-- Se llena con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para Nuevo/Editar Artículo -->
+    <div id="articuloModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modalTitle">Nuevo Artículo</h2>
+            <form id="articuloForm">
+                <div class="form-group">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="descripcion">Descripción</label>
+                    <textarea id="descripcion"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="categoria">Categoría</label>
+                        <select id="categoria">
+                            <option value="Golosinas">Golosinas</option>
+                            <option value="Bebidas">Bebidas</option>
+                            <option value="Snacks">Snacks</option>
+                            <option value="Otros">Otros</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cantidad">Cantidad</label>
+                        <input type="number" id="cantidad" value="0" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="precioCompra">Precio Compra</label>
+                        <input type="number" id="precioCompra" step="0.01" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="precioVenta">Precio Venta</label>
+                        <input type="number" id="precioVenta" step="0.01" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="proveedor">Proveedor</label>
+                    <select id="proveedor">
+                        <option value="">Sin asignar</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let articulos = [];
+        let currentArticuloId = null;
+        const modal = document.getElementById('articuloModal');
+
+        async function loadArticulos() {
+            try {
+                const response = await fetch('/api/articulos');
+                articulos = await response.json();
+                renderArticulos(articulos);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al cargar artículos');
+            }
+        }
+
+        async function loadProveedores() {
+            try {
+                const response = await fetch('/api/proveedores');
+                const proveedores = await response.json();
+                const select = document.getElementById('proveedor');
+                proveedores.forEach(p => {
+                    const option = document.createElement('option');
+                    option.value = p.id;
+                    option.textContent = p.nombre;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        function renderArticulos(data) {
+            const tbody = document.getElementById('articulosTableBody');
+            tbody.innerHTML = '';
+            
+            data.forEach(articulo => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${articulo.nombre}</td>
+                    <td>${articulo.categoria}</td>
+                    <td><span class="stock ${articulo.cantidad <= 5 ? 'low' : ''}">${articulo.cantidad}</span></td>
+                    <td>$${articulo.precio_compra.toFixed(2)}</td>
+                    <td>$${articulo.precio_venta.toFixed(2)}</td>
+                    <td>$${articulo.ganancia_unitaria.toFixed(2)}</td>
+                    <td>${articulo.proveedor}</td>
+                    <td>
+                        <button class="btn btn-sm btn-edit" onclick="editArticulo(${articulo.id})">✏️</button>
+                        <button class="btn btn-sm btn-delete" onclick="deleteArticulo(${articulo.id})">🗑️</button>
+                    </td>
+                `;
+            });
+        }
+
+        function filterArticulos() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+            
+            const filtered = articulos.filter(a => 
+                (a.nombre.toLowerCase().includes(searchTerm) || a.descripcion.toLowerCase().includes(searchTerm)) &&
+                (category === '' || a.categoria === category)
+            );
+            
+            renderArticulos(filtered);
+        }
+
+        document.getElementById('btnNuevoArticulo').addEventListener('click', () => {
+            currentArticuloId = null;
+            document.getElementById('modalTitle').textContent = 'Nuevo Artículo';
+            document.getElementById('articuloForm').reset();
+            modal.style.display = 'block';
+        });
+
+        async function editArticulo(id) {
+            try {
+                const response = await fetch(`/api/articulos/${id}`);
+                const articulo = await response.json();
+                
+                currentArticuloId = id;
+                document.getElementById('modalTitle').textContent = 'Editar Artículo';
+                document.getElementById('nombre').value = articulo.nombre;
+                document.getElementById('descripcion').value = articulo.descripcion;
+                document.getElementById('categoria').value = articulo.categoria;
+                document.getElementById('cantidad').value = articulo.cantidad;
+                document.getElementById('precioCompra').value = articulo.precio_compra;
+                document.getElementById('precioVenta').value = articulo.precio_venta;
+                document.getElementById('proveedor').value = articulo.proveedor_id || '';
+                
+                modal.style.display = 'block';
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function deleteArticulo(id) {
+            if (confirm('¿Estás seguro de que deseas eliminar este artículo?')) {
+                try {
+                    const response = await fetch(`/api/articulos/${id}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (data.success) {
+                        loadArticulos();
+                        alert('Artículo eliminado');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            }
+        }
+
+        document.getElementById('articuloForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                nombre: document.getElementById('nombre').value,
+                descripcion: document.getElementById('descripcion').value,
+                categoria: document.getElementById('categoria').value,
+                cantidad: parseInt(document.getElementById('cantidad').value),
+                precio_compra: parseFloat(document.getElementById('precioCompra').value),
+                precio_venta: parseFloat(document.getElementById('precioVenta').value),
+                proveedor_id: document.getElementById('proveedor').value || null
+            };
+
+            try {
+                const method = currentArticuloId ? 'PUT' : 'POST';
+                const url = currentArticuloId ? `/api/articulos/${currentArticuloId}` : '/api/articulos';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    modal.style.display = 'none';
+                    loadArticulos();
+                    alert(data.message);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al guardar artículo');
+            }
+        });
+
+        // Cerrar modal
+        document.querySelector('.close').addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        // Filtros
+        document.getElementById('searchInput').addEventListener('input', filterArticulos);
+        document.getElementById('categoryFilter').addEventListener('change', filterArticulos);
+
+        // Cargar datos
+        loadArticulos();
+        loadProveedores();
+    </script>
+</body>
+</html>
